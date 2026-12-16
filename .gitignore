@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.vercel/
+out/
+.env
+.env.*
+data/*.db
+data/*.db-shm
+data/*.db-wal
+rust-backend/target/
+.DS_Store

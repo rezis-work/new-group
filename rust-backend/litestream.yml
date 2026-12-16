@@ -1,0 +1,10 @@
+dbs:
+  - path: /data/newgroup.db
+    replicas:
+      - type: s3
+        bucket: ${BUCKET_NAME}
+        path: sqlite/newgroup.db
+        endpoint: ${AWS_ENDPOINT_URL_S3}
+        region: ${AWS_REGION}
+        force-path-style: true
+        sync-interval: 2s
