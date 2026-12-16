@@ -87,7 +87,7 @@ export function TbilisiAtlasSection() {
           />
 
           {/* Top-Left Real Tbilisi Geography Legend */}
-          <div className="pointer-events-none absolute top-4 left-4 glass-panel rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-mono-tech max-w-[90%]">
+          <div className="pointer-events-none absolute top-4 left-4 glass-panel rounded-xl px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-mono-tech max-w-[calc(100%-138px)] sm:max-w-[90%]">
             <span className="inline-flex items-center gap-1.5 text-slate-200">
               <span className="w-2.5 h-2.5 rounded-full bg-[#2A8CE6] shadow-[0_0_8px_#2A8CE6]" />
               Active (8)

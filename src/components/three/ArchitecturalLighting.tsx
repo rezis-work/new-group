@@ -9,11 +9,13 @@ interface ArchitecturalLightingProps {
   /** 0 = Morning Mist, 0.5 = Golden Hour, 1 = Tbilisi Night */
   timeOfDay: number;
   enableBloom?: boolean;
+  isMobile?: boolean;
 }
 
 export function ArchitecturalLighting({
   timeOfDay,
   enableBloom = true,
+  isMobile = false,
 }: ArchitecturalLightingProps) {
   const lighting = useMemo(() => {
     const t = Math.max(0, Math.min(1, timeOfDay));
@@ -90,9 +92,9 @@ export function ArchitecturalLighting({
         position={lighting.sunPos}
         intensity={lighting.sunIntensity}
         color={lighting.sunColorHex}
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        castShadow={!isMobile}
+        shadow-mapSize-width={isMobile ? 512 : 1024}
+        shadow-mapSize-height={isMobile ? 512 : 1024}
         shadow-camera-far={65}
         shadow-camera-left={-16}
         shadow-camera-right={16}
@@ -118,7 +120,7 @@ export function ArchitecturalLighting({
       />
 
       {/* Procedural studio HDR reflections (no external network HDRI needed) */}
-      <Environment resolution={128} frames={1}>
+      <Environment resolution={isMobile ? 64 : 128} frames={1}>
         <Lightformer
           form="rect"
           intensity={timeOfDay > 0.65 ? 1.1 : 2.2}
@@ -145,7 +147,7 @@ export function ArchitecturalLighting({
         />
       </Environment>
 
-      {enableBloom && (
+      {enableBloom && !isMobile && (
         <EffectComposer multisampling={0}>
           <Bloom
             mipmapBlur

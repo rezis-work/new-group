@@ -8,7 +8,12 @@ import { EffectComposer, Bloom } from "@react-three/postprocessing";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { PROJECTS, type ProjectData, type ProjectStatus } from "@/data/projects";
 import type { Lang } from "@/data/translations";
+import { Move3d, Lock } from "lucide-react";
 import { WebGLLabel } from "./WebGLLabel";
+import {
+  useCanvasVisibility,
+  useIsMobileOrTouch,
+} from "@/hooks/useMobileAndVisibility";
 
 interface TbilisiMap3DProps {
   lang: Lang;
@@ -369,7 +374,13 @@ function AnimatedHqFlightArc({ target }: { target: ProjectData }) {
 }
 
 /** Smooth cinematic camera fly-to framing any selected Tbilisi project */
-function MapCameraFlyRig({ selectedProject }: { selectedProject: ProjectData }) {
+function MapCameraFlyRig({
+  selectedProject,
+  enabled = true,
+}: {
+  selectedProject: ProjectData;
+  enabled?: boolean;
+}) {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const flyingRef = useRef(false);
@@ -398,7 +409,9 @@ function MapCameraFlyRig({ selectedProject }: { selectedProject: ProjectData }) 
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={enabled}
       enablePan={false}
+      enableZoom={false}
       minDistance={5.5}
       maxDistance={19}
       minPolarAngle={Math.PI * 0.14}
@@ -620,6 +633,11 @@ export function TbilisiMap3D({
   selectedSlug,
   onSelectProject,
 }: TbilisiMap3DProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobileOrTouch();
+  const { inView, hasEntered } = useCanvasVisibility(containerRef, "350px 0px");
+  const [mobileOrbitUnlocked, setMobileOrbitUnlocked] = useState(false);
+
   const visibleProjects = useMemo(() => {
     if (filter === "ALL") return PROJECTS;
     return PROJECTS.filter((p) => p.status === filter);
@@ -628,47 +646,101 @@ export function TbilisiMap3D({
   const selectedProject =
     PROJECTS.find((p) => p.slug === selectedSlug) ?? PROJECTS[0];
 
+  const allowOrbit = !isMobile || mobileOrbitUnlocked;
+
   return (
-    <div className="relative w-full h-full isolate overflow-hidden z-0">
-      <Canvas
-        shadows
-        dpr={[1, 1.75]}
-        camera={{ position: [0.6, 9.2, 10.6], fov: 38, near: 0.1, far: 120 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+    <div
+      ref={containerRef}
+      className="relative w-full h-full isolate overflow-hidden z-0"
+    >
+      {/* Mobile Touch-Scroll Guard Toggle */}
+      {isMobile && (
+        <button
+          type="button"
+          onClick={() => setMobileOrbitUnlocked((v) => !v)}
+          className={`absolute top-4 right-4 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono-tech border backdrop-blur-md transition-colors cursor-pointer ${
+            mobileOrbitUnlocked
+              ? "bg-[#D9B682] text-[#080C12] border-[#D9B682] font-bold shadow-lg"
+              : "bg-[#080C12]/80 text-slate-200 border-white/20"
+          }`}
+        >
+          {mobileOrbitUnlocked ? (
+            <>
+              <Lock className="w-3.5 h-3.5" />
+              <span>Done Orbiting</span>
+            </>
+          ) : (
+            <>
+              <Move3d className="w-3.5 h-3.5 text-[#D9B682]" />
+              <span>Orbit Map</span>
+            </>
+          )}
+        </button>
+      )}
+
+      <div
+        className={`w-full h-full ${
+          allowOrbit ? "" : "pointer-events-none touch-pan-y"
+        }`}
       >
-        <Suspense fallback={null}>
-          <color attach="background" args={["#070b12"]} />
-          <fog attach="fog" args={["#070b12", 16, 40]} />
+        {hasEntered ? (
+          <Canvas
+            frameloop={inView ? "always" : "never"}
+            shadows={!isMobile}
+            dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+            style={{
+              pointerEvents: allowOrbit ? "auto" : "none",
+              touchAction: allowOrbit ? "none" : "pan-y",
+            }}
+            camera={{ position: [0.6, 9.2, 10.6], fov: 38, near: 0.1, far: 120 }}
+            gl={{ antialias: !isMobile, powerPreference: "high-performance" }}
+          >
+            <Suspense fallback={null}>
+              <color attach="background" args={["#070b12"]} />
+              <fog attach="fog" args={["#070b12", 16, 40]} />
 
-          <ambientLight intensity={0.48} color="#a7c4e8" />
-          <directionalLight position={[8, 15, 6]} intensity={1.65} color="#ffe3bd" castShadow />
-          <directionalLight position={[-12, 7, -8]} intensity={0.95} color="#2A8CE6" />
+              <ambientLight intensity={0.48} color="#a7c4e8" />
+              <directionalLight
+                position={[8, 15, 6]}
+                intensity={1.65}
+                color="#ffe3bd"
+                castShadow={!isMobile}
+              />
+              <directionalLight position={[-12, 7, -8]} intensity={0.95} color="#2A8CE6" />
 
-          <TbilisiTerrain />
-          <AnimatedHqFlightArc target={selectedProject} />
+              <TbilisiTerrain />
+              <AnimatedHqFlightArc target={selectedProject} />
 
-          {visibleProjects.map((project) => (
-            <MapBeacon
-              key={project.slug}
-              project={project}
-              lang={lang}
-              isSelected={project.slug === selectedSlug}
-              onSelect={onSelectProject}
-            />
-          ))}
+              {visibleProjects.map((project) => (
+                <MapBeacon
+                  key={project.slug}
+                  project={project}
+                  lang={lang}
+                  isSelected={project.slug === selectedSlug}
+                  onSelect={onSelectProject}
+                />
+              ))}
 
-          <MapCameraFlyRig selectedProject={selectedProject} />
+              <MapCameraFlyRig selectedProject={selectedProject} enabled={allowOrbit} />
 
-          <EffectComposer multisampling={0}>
-            <Bloom
-              mipmapBlur
-              luminanceThreshold={0.9}
-              luminanceSmoothing={0.25}
-              intensity={0.78}
-            />
-          </EffectComposer>
-        </Suspense>
-      </Canvas>
+              {!isMobile && (
+                <EffectComposer multisampling={0}>
+                  <Bloom
+                    mipmapBlur
+                    luminanceThreshold={0.9}
+                    luminanceSmoothing={0.25}
+                    intensity={0.78}
+                  />
+                </EffectComposer>
+              )}
+            </Suspense>
+          </Canvas>
+        ) : (
+          <div className="w-full h-full bg-[#070b12] flex items-center justify-center text-xs font-mono-tech text-slate-400">
+            Preparing 3D Tbilisi Atlas...
+          </div>
+        )}
+      </div>
     </div>
   );
 }

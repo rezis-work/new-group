@@ -18,6 +18,7 @@ import {
 import { useAppStore } from "@/store/useAppStore";
 import { PROJECTS } from "@/data/projects";
 import { TRANSLATIONS } from "@/data/translations";
+import { useIsMobileOrTouch } from "@/hooks/useMobileAndVisibility";
 
 const HeroCanvas = dynamic(
   () => import("@/components/three/HeroCanvas").then((m) => m.HeroCanvas),
@@ -47,6 +48,7 @@ export function HeroSection() {
   const { lang, timeOfDay, setTimeOfDay, openFinder } = useAppStore();
   const t = TRANSLATIONS[lang].hero;
 
+  const isMobile = useIsMobileOrTouch();
   const [heroSlug, setHeroSlug] = useState<string>("universiteti");
   const activeHeroProject =
     PROJECTS.find((p) => p.slug === heroSlug) ?? PROJECTS[0];
@@ -64,15 +66,19 @@ export function HeroSection() {
     <section
       id="hero-3d"
       ref={sectionRef}
-      className="relative min-h-[100svh] w-full overflow-hidden flex flex-col justify-between pt-24 pb-8"
+      className="relative min-h-[100svh] w-full overflow-x-clip flex flex-col justify-between pt-20 sm:pt-24 pb-6 sm:pb-8"
     >
       {/* Live Full-Bleed Three.js Canvas with Switchable Bespoke 3D Towers */}
-      <div className="absolute inset-0 z-0">
+      <div
+        className={`absolute inset-0 z-0 ${
+          isMobile ? "pointer-events-none touch-pan-y" : ""
+        }`}
+      >
         <HeroCanvas projectSlug={heroSlug} />
       </div>
 
-      {/* Atmospheric left editorial vignette */}
-      <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#080C12]/90 via-[#080C12]/48 to-transparent" />
+      {/* Atmospheric left editorial vignette + mobile legibility scrim */}
+      <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b lg:bg-gradient-to-r from-[#080C12]/80 via-[#080C12]/42 to-[#080C12]/82 lg:from-[#080C12]/90 lg:via-[#080C12]/48 lg:to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 z-10 bg-gradient-to-t from-[#080C12] via-[#080C12]/60 to-transparent" />
 
       {/* Top-Right Architectural Coordinates Telemetry Badge */}
@@ -83,10 +89,10 @@ export function HeroSection() {
         <span className="text-[#22C58B]">LIVE 3D WEBGL</span>
       </div>
 
-      {/* Main Hero Editorial Overlay with Smooth Scroll Parallax Depth */}
+      {/* Main Hero Editorial Overlay (static native scroll on mobile; parallax on desktop) */}
       <motion.div
-        style={{ y: textY, opacity: textOpacity }}
-        className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 my-auto py-8 pointer-events-none will-change-transform"
+        style={isMobile ? undefined : { y: textY, opacity: textOpacity }}
+        className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 my-auto py-5 sm:py-8 pointer-events-none lg:will-change-transform"
       >
         <div className="max-w-2xl pointer-events-auto">
           <motion.div
@@ -158,18 +164,24 @@ export function HeroSection() {
             </button>
           </motion.div>
 
-          {/* Subtle interactive 3D hint */}
-          <div className="mt-6 inline-flex items-center gap-2 text-[11px] font-mono-tech text-slate-400">
+          {/* Subtle interactive 3D hint (desktop orbit vs mobile native scroll) */}
+          <div className="mt-5 sm:mt-6 inline-flex items-center gap-2 text-[11px] font-mono-tech text-slate-400">
             <Move3d className="w-3.5 h-3.5 text-[#2A8CE6]" />
-            <span>{t.hintDrag}</span>
+            <span>
+              {isMobile
+                ? lang === "en"
+                  ? "Live 3D Architecture • Swipe up to explore"
+                  : "ცოცხალი 3D არქიტექტურა • ჩამოსქროლეთ"
+                : t.hintDrag}
+            </span>
           </div>
         </div>
       </motion.div>
 
       {/* Bottom HUD Bar: Live 3D Tower Switcher + Time-of-Day Scrubber + Active Tower Card */}
       <motion.div
-        style={{ y: hudY }}
-        className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-4 pointer-events-none will-change-transform"
+        style={isMobile ? undefined : { y: hudY }}
+        className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3 sm:gap-4 pointer-events-none lg:will-change-transform"
       >
         <div className="pointer-events-auto flex flex-col gap-2.5 w-full lg:w-[560px]">
           {/* Live Bespoke 3D Tower Switcher */}

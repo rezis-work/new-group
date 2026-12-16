@@ -10,6 +10,7 @@ import {
   useTransform,
 } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
+import { useIsMobileOrTouch } from "@/hooks/useMobileAndVisibility";
 
 const CHAPTERS = [
   { id: "hero-3d", num: "01", label: "3D Skyline" },
@@ -127,6 +128,7 @@ export function ParallaxCard3D({
   children: React.ReactNode;
   className?: string;
 }) {
+  const isMobile = useIsMobileOrTouch();
   const ref = useRef<HTMLDivElement>(null);
   const rotateX = useSpring(useMotionValue(0), { stiffness: 240, damping: 24 });
   const rotateY = useSpring(useMotionValue(0), { stiffness: 240, damping: 24 });
@@ -136,6 +138,10 @@ export function ParallaxCard3D({
   const glareOpacity = useSpring(useMotionValue(0), { stiffness: 220, damping: 28 });
 
   const glareBg = useMotionTemplate`radial-gradient(380px circle at ${glareX}% ${glareY}%, rgba(217, 182, 130, 0.18), transparent 65%)`;
+
+  if (isMobile) {
+    return <div className={`relative h-full ${className}`}>{children}</div>;
+  }
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = ref.current;
@@ -191,6 +197,7 @@ export function ParallaxWatermark({
   text: string;
   direction?: 1 | -1;
 }) {
+  const isMobile = useIsMobileOrTouch();
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -201,6 +208,19 @@ export function ParallaxWatermark({
     [0, 1],
     [`${-7 * direction}%`, `${7 * direction}%`]
   );
+
+  if (isMobile) {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-x-0 top-6 overflow-hidden z-0"
+      >
+        <div className="font-display text-[13vw] font-bold leading-none whitespace-nowrap watermark-stroke opacity-45 text-center">
+          {text}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -228,6 +248,7 @@ export function ParallaxStageReveal({
   children: React.ReactNode;
   className?: string;
 }) {
+  const isMobile = useIsMobileOrTouch();
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -235,6 +256,11 @@ export function ParallaxStageReveal({
   });
   const y = useTransform(scrollYProgress, [0, 0.45, 1], [32, 0, -20]);
   const scale = useTransform(scrollYProgress, [0, 0.35, 1], [0.975, 1, 0.995]);
+
+  // Avoid CSS transform recompositing WebGL canvases every frame on mobile
+  if (isMobile) {
+    return <div className={className}>{children}</div>;
+  }
 
   return (
     <motion.div

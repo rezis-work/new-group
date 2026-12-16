@@ -12,6 +12,10 @@ import { ArchitecturalLighting } from "./ArchitecturalLighting";
 import { HeroArchitecturalTower } from "./HeroArchitecturalTower";
 import { PROJECTS } from "@/data/projects";
 import { useAppStore } from "@/store/useAppStore";
+import {
+  useCanvasVisibility,
+  useIsMobileOrTouch,
+} from "@/hooks/useMobileAndVisibility";
 
 /** Animated golden headlight & crimson taillight trails gliding past the plaza */
 function CityLightTrails({ timeOfDay }: { timeOfDay: number }) {
@@ -56,8 +60,14 @@ function CityLightTrails({ timeOfDay }: { timeOfDay: number }) {
   );
 }
 
-/** Delicate rotating architectural compass & orbital halo rings (Unseen Studio / Igloo inspired) */
-function ArchitecturalOrbitalRings({ timeOfDay }: { timeOfDay: number }) {
+/** Delicate rotating architectural compass & orbital halo rings */
+function ArchitecturalOrbitalRings({
+  timeOfDay,
+  centerPos,
+}: {
+  timeOfDay: number;
+  centerPos: [number, number, number];
+}) {
   const outerRef = useRef<THREE.Mesh>(null);
   const innerRef = useRef<THREE.Mesh>(null);
 
@@ -68,9 +78,9 @@ function ArchitecturalOrbitalRings({ timeOfDay }: { timeOfDay: number }) {
   });
 
   return (
-    <group position={[3.6, -4.84, -1.6]} rotation={[-Math.PI / 2, 0, 0]}>
+    <group position={centerPos} rotation={[-Math.PI / 2, 0, 0]}>
       <mesh ref={outerRef}>
-        <ringGeometry args={[5.4, 5.45, 96]} />
+        <ringGeometry args={[5.4, 5.45, 72]} />
         <meshStandardMaterial
           color="#D9B682"
           emissive="#D9B682"
@@ -81,7 +91,7 @@ function ArchitecturalOrbitalRings({ timeOfDay }: { timeOfDay: number }) {
         />
       </mesh>
       <mesh ref={innerRef}>
-        <ringGeometry args={[4.45, 4.48, 72]} />
+        <ringGeometry args={[4.45, 4.48, 64]} />
         <meshStandardMaterial
           color="#2A8CE6"
           emissive="#2A8CE6"
@@ -104,14 +114,22 @@ function CelestialHorizonDisc({ timeOfDay }: { timeOfDay: number }) {
 
   return (
     <mesh position={[x, y, -32]}>
-      <circleGeometry args={[t < 0.72 ? 3.2 : 1.8, 48]} />
+      <circleGeometry args={[t < 0.72 ? 3.2 : 1.8, 40]} />
       <meshBasicMaterial color={color} transparent opacity={t > 0.75 ? 0.5 : 0.72} />
     </mesh>
   );
 }
 
-/** Hubtown-inspired dark mirror-reflective obsidian architectural plaza + Tbilisi ghost skyline */
-function CinematicUrbanStage({ timeOfDay }: { timeOfDay: number }) {
+/** Dark obsidian architectural plaza + Tbilisi ghost skyline (mobile skips heavy double-render mirror pass) */
+function CinematicUrbanStage({
+  timeOfDay,
+  isMobile,
+  ringCenter,
+}: {
+  timeOfDay: number;
+  isMobile: boolean;
+  ringCenter: [number, number, number];
+}) {
   const blocks = useMemo(
     () => [
       { pos: [-8.0, -2.4, -5.8] as [number, number, number], size: [2.8, 5.4, 2.2] as [number, number, number] },
@@ -127,24 +145,32 @@ function CinematicUrbanStage({ timeOfDay }: { timeOfDay: number }) {
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -4.92, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -4.92, 0]} receiveShadow={!isMobile}>
         <planeGeometry args={[90, 90]} />
-        <MeshReflectorMaterial
-          blur={[320, 100]}
-          resolution={512}
-          mixBlur={0.9}
-          mixStrength={timeOfDay > 0.45 ? 1.85 : 1.05}
-          roughness={0.36}
-          depthScale={0.9}
-          minDepthThreshold={0.4}
-          maxDepthThreshold={1.4}
-          color="#0a1019"
-          metalness={0.65}
-          mirror={0.65}
-        />
+        {isMobile ? (
+          <meshStandardMaterial
+            color="#0b121e"
+            metalness={0.82}
+            roughness={0.22}
+          />
+        ) : (
+          <MeshReflectorMaterial
+            blur={[320, 100]}
+            resolution={512}
+            mixBlur={0.9}
+            mixStrength={timeOfDay > 0.45 ? 1.85 : 1.05}
+            roughness={0.36}
+            depthScale={0.9}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.4}
+            color="#0a1019"
+            metalness={0.65}
+            mirror={0.65}
+          />
+        )}
       </mesh>
 
-      <gridHelper args={[64, 48, "#1f324b", "#101a28"]} position={[0, -4.89, 0]} />
+      <gridHelper args={[64, isMobile ? 32 : 48, "#1f324b", "#101a28"]} position={[0, -4.89, 0]} />
 
       {blocks.map((b, i) => (
         <mesh key={i} position={b.pos}>
@@ -159,19 +185,36 @@ function CinematicUrbanStage({ timeOfDay }: { timeOfDay: number }) {
         </mesh>
       ))}
 
-      <ArchitecturalOrbitalRings timeOfDay={timeOfDay} />
-      <CityLightTrails timeOfDay={timeOfDay} />
+      <ArchitecturalOrbitalRings timeOfDay={timeOfDay} centerPos={ringCenter} />
+      {!isMobile && <CityLightTrails timeOfDay={timeOfDay} />}
       <CelestialHorizonDisc timeOfDay={timeOfDay} />
     </group>
   );
 }
 
-/** Scroll-choreographed + mouse-parallax cinematic camera spline */
-function CinematicHeroCamera({ floors }: { floors: number }) {
+/** Calm, centered mobile camera — zero scroll-hijacking, zero touch trapping */
+function MobileHeroCamera({ floors }: { floors: number }) {
+  const { camera } = useThree();
+  const targetVec = useMemo(() => new THREE.Vector3(0, 0.3, 0), []);
+  const desiredPos = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame((_, delta) => {
+    const distScale = floors >= 15 ? 1.0 : 0.86;
+    desiredPos.set(16.8 * distScale, 4.1 * distScale, 17.2 * distScale);
+    camera.position.lerp(desiredPos, Math.min(1, delta * 4));
+    camera.lookAt(targetVec);
+  });
+
+  return null;
+}
+
+/** Desktop scroll-choreographed + mouse-parallax cinematic camera spline */
+function DesktopHeroCamera({ floors }: { floors: number }) {
   const { camera } = useThree();
   const scrollRef = useRef(0);
   const pointerRef = useRef({ x: 0, y: 0 });
   const userDragging = useRef(false);
+  const targetPos = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -201,7 +244,7 @@ function CinematicHeroCamera({ floors }: { floors: number }) {
     const radius = THREE.MathUtils.lerp(21.4, 15.2, s) * distScale;
     const height = THREE.MathUtils.lerp(3.4, 8.6, s) * distScale - py * 0.6;
 
-    const targetPos = new THREE.Vector3(
+    targetPos.set(
       Math.cos(angle) * radius + 1.2,
       height,
       Math.sin(angle) * radius + 0.2
@@ -236,16 +279,47 @@ export function HeroCanvas({ projectSlug = "universiteti" }: { projectSlug?: str
   const activeProject =
     PROJECTS.find((p) => p.slug === projectSlug) ?? PROJECTS[0];
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobileOrTouch();
+  const { inView } = useCanvasVisibility(containerRef, "150px 0px");
+
+  const towerPos: [number, number, number] = isMobile ? [0, -0.2, 0] : [3.6, 0, -1.6];
+  const ringCenter: [number, number, number] = isMobile
+    ? [0, -4.84, 0]
+    : [3.6, -4.84, -1.6];
+
   return (
-    <div className="relative w-full h-full isolate overflow-hidden z-0">
+    <div
+      ref={containerRef}
+      className={`relative w-full h-full isolate overflow-hidden z-0 ${
+        isMobile ? "pointer-events-none touch-pan-y" : ""
+      }`}
+    >
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
-        camera={{ position: [18.6, 3.4, 12.6], fov: 36, near: 0.1, far: 140 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        frameloop={inView ? "always" : "never"}
+        shadows={!isMobile}
+        dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+        style={{
+          pointerEvents: isMobile ? "none" : "auto",
+          touchAction: isMobile ? "pan-y" : "none",
+        }}
+        camera={{
+          position: isMobile ? [16.8, 4.1, 17.2] : [18.6, 3.4, 12.6],
+          fov: isMobile ? 42 : 36,
+          near: 0.1,
+          far: 140,
+        }}
+        gl={{
+          antialias: !isMobile,
+          powerPreference: "high-performance",
+        }}
       >
         <Suspense fallback={null}>
-          <ArchitecturalLighting timeOfDay={timeOfDay} enableBloom />
+          <ArchitecturalLighting
+            timeOfDay={timeOfDay}
+            enableBloom={!isMobile}
+            isMobile={isMobile}
+          />
 
           {/* Dedicated warm gallery key + crisp cool architectural rim light for the hero facade */}
           <directionalLight
@@ -266,19 +340,23 @@ export function HeroCanvas({ projectSlug = "universiteti" }: { projectSlug?: str
             color="#6bb8ff"
           />
 
-          <group position={[3.6, 0, -1.6]}>
+          <group position={towerPos}>
             <HeroArchitecturalTower
               key={activeProject.slug}
               project={activeProject}
               timeOfDay={timeOfDay}
-              autoRotateSpeed={0.05}
+              autoRotateSpeed={isMobile ? 0.08 : 0.05}
             />
           </group>
 
-          <CinematicUrbanStage timeOfDay={timeOfDay} />
+          <CinematicUrbanStage
+            timeOfDay={timeOfDay}
+            isMobile={isMobile}
+            ringCenter={ringCenter}
+          />
 
           <Sparkles
-            count={65}
+            count={isMobile ? 20 : 65}
             scale={[20, 14, 20]}
             size={1.9}
             speed={0.32}
@@ -286,7 +364,11 @@ export function HeroCanvas({ projectSlug = "universiteti" }: { projectSlug?: str
             color="#D9B682"
           />
 
-          <CinematicHeroCamera floors={activeProject.floors} />
+          {isMobile ? (
+            <MobileHeroCamera floors={activeProject.floors} />
+          ) : (
+            <DesktopHeroCamera floors={activeProject.floors} />
+          )}
         </Suspense>
       </Canvas>
     </div>

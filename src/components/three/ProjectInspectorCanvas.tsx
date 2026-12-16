@@ -14,6 +14,10 @@ import {
   type ApartmentCameraMode,
 } from "./ApartmentCutaway3D";
 import type { ProjectData, ApartmentUnit } from "@/data/projects";
+import {
+  useCanvasVisibility,
+  useIsMobileOrTouch,
+} from "@/hooks/useMobileAndVisibility";
 
 export type InspectorStage = "tower" | "floor" | "unit";
 export type TowerCameraPreset = "facade" | "aerial" | "courtyard";
@@ -126,22 +130,31 @@ export function ProjectInspectorCanvas({
   onHoverUnit,
   onSelectUnit,
 }: ProjectInspectorCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobileOrTouch();
+  const { inView } = useCanvasVisibility(containerRef, "200px 0px");
+
   const floorUnits = selectedFloor
     ? inventory.filter((u) => u.floor === selectedFloor)
     : [];
 
   return (
-    <div className="relative w-full h-full isolate overflow-hidden z-0">
+    <div
+      ref={containerRef}
+      className="relative w-full h-full isolate overflow-hidden z-0"
+    >
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
+        frameloop={inView ? "always" : "never"}
+        shadows={!isMobile}
+        dpr={isMobile ? [1, 1.25] : [1, 1.75]}
         camera={{ position: [9.5, 4.2, 11], fov: 38, near: 0.1, far: 140 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        gl={{ antialias: !isMobile, powerPreference: "high-performance" }}
       >
         <Suspense fallback={null}>
           <ArchitecturalLighting
             timeOfDay={stage === "unit" ? Math.min(timeOfDay, 0.45) : timeOfDay}
-            enableBloom
+            enableBloom={!isMobile}
+            isMobile={isMobile}
           />
 
           {stage === "tower" && (
@@ -149,23 +162,31 @@ export function ProjectInspectorCanvas({
               <mesh
                 rotation={[-Math.PI / 2, 0, 0]}
                 position={[0, -4.44, 0]}
-                receiveShadow
+                receiveShadow={!isMobile}
               >
                 <planeGeometry args={[70, 70]} />
-                <MeshReflectorMaterial
-                  blur={[260, 80]}
-                  resolution={512}
-                  mixBlur={0.9}
-                  mixStrength={timeOfDay > 0.45 ? 1.7 : 0.95}
-                  roughness={0.38}
-                  depthScale={0.85}
-                  color="#0a1019"
-                  metalness={0.65}
-                  mirror={0.6}
-                />
+                {isMobile ? (
+                  <meshStandardMaterial
+                    color="#0b121e"
+                    metalness={0.78}
+                    roughness={0.25}
+                  />
+                ) : (
+                  <MeshReflectorMaterial
+                    blur={[260, 80]}
+                    resolution={512}
+                    mixBlur={0.9}
+                    mixStrength={timeOfDay > 0.45 ? 1.7 : 0.95}
+                    roughness={0.38}
+                    depthScale={0.85}
+                    color="#0a1019"
+                    metalness={0.65}
+                    mirror={0.6}
+                  />
+                )}
               </mesh>
               <gridHelper
-                args={[46, 40, "#1d2f47", "#0f1826"]}
+                args={[46, isMobile ? 28 : 40, "#1d2f47", "#0f1826"]}
                 position={[0, -4.4, 0]}
               />
               <ProceduralTower
@@ -182,7 +203,7 @@ export function ProjectInspectorCanvas({
                 kineticReveal
               />
               <Sparkles
-                count={42}
+                count={isMobile ? 16 : 42}
                 scale={[16, 12, 16]}
                 size={1.6}
                 speed={0.28}
